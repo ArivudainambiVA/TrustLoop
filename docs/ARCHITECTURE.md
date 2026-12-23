@@ -8,18 +8,19 @@ LangGraph runs the workflow. The safety logic is our own code and does not depen
 propose -> validate -> approve -> execute -> record -> propose ... -> finish
               |           |          |
               |           |          failure -> compensate -> finish (FAILED)
-              |           rejected -> finish (CANCELLED)
+              |           rejected -> compensate -> finish (CANCELLED)
               invalid -> back to propose with the error (bounded retries)
 ```
 
 | Node | Does | Changes outside state? |
 |---|---|---|
-| `propose` | Checks budgets, asks the model for a tool call | No |
-| `validate` | Pydantic model, then allowlist policy | No |
+| `propose` | Checks budgets, asks the model for a tool call | Writes start and proposal events |
+| `validate` | Checks the tool allowlist and Pydantic inputs | Logs invalid proposals |
 | `approve` | For side-effecting tools, calls `interrupt()` and returns the answer. Nothing else. | No |
-| `execute` | Runs the tool with an idempotency key | Yes, the only node that does |
+| `execute` | Runs the tool with an idempotency key | Writes execution events and mock actions |
 | `record` | Wraps output as untrusted, updates budget counters | No |
 | `compensate` | Reverses completed reversible actions, newest first | Yes |
+| `finish` | Records the terminal outcome | Writes the finished event |
 
 Run outcomes: `SUCCEEDED`, `FAILED`, `CANCELLED`, `BUDGET_EXCEEDED`. A paused run is `AWAITING_APPROVAL`.
 
@@ -29,6 +30,8 @@ Run outcomes: `SUCCEEDED`, `FAILED`, `CANCELLED`, `BUDGET_EXCEEDED`. A paused ru
 - An approval is stored with the tool name and a hash of the arguments. `execute` refuses if they differ.
 - Each tool declares whether it is reversible. Irreversible actions cannot be compensated and are reported as such.
 - Idempotency key = UUIDv5(run_id, step number, tool, normalized arguments).
+- A retry must match the stored key, run, step, tool and arguments. Conflicts fail without replacing the original action.
+- Waiting counts toward the wall-clock budget. With no prior decision, the first resume, approve or reject at or after expiry triggers compensation and `BUDGET_EXCEEDED` without recording a late decision.
 
 ## Two stores
 

@@ -1,6 +1,10 @@
 import asyncio
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID
 
 import aiosqlite
@@ -8,6 +12,7 @@ import httpx
 import pytest
 
 from trustloop.llm import Reply
+from trustloop.runtime import graph
 from trustloop.runtime.graph import run
 from trustloop.scenario import Limits, Scenario, Settings
 from trustloop.store import Store
@@ -128,6 +133,66 @@ async def test_repeat_action_and_event(settings: Settings) -> None:
         assert len(list(await db.execute_fetchall("SELECT seq FROM events"))) == 1
         with pytest.raises(ValueError, match="Conflicting"):
             await store.event(1, "other", {})
+        with pytest.raises(ValueError, match="Conflicting"):
+            await store.action("same-key", 1, "send_email", '{"body":"different"}')
+        with pytest.raises(ValueError, match="Conflicting"):
+            await store.action("different-key", 1, "send_email", "{}")
+
+
+@pytest.mark.parametrize("decision", [None, (2, True), (2, False)])
+async def test_expired_approval(
+    settings: Settings,
+    scenario: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    decision: tuple[int, bool] | None,
+) -> None:
+    now = 1000
+    monkeypatch.setattr(graph, "time", SimpleNamespace(time=lambda: now))
+    pending = await run(settings, scenario, script=[OPEN, EMAIL, DONE])
+    identifier = UUID(pending["run_id"])
+    pending = await run(settings, run_id=identifier, decision=(1, True))
+    assert pending["pending"]["step"] == 2
+    now += scenario.budgets.max_wall_seconds
+    end = await run(settings, run_id=identifier, decision=decision)
+    assert end["status"] == "BUDGET_EXCEEDED"
+    assert await run(settings, run_id=identifier) == end
+    async with aiosqlite.connect(settings.trustloop_db_path) as db:
+        assert list(await db.execute_fetchall("SELECT step, undone FROM actions")) == [(1, 1)]
+        assert await Store(db, str(identifier)).read(23) is None
+
+
+@pytest.mark.parametrize(
+    "command, status, code", [("approve", "SUCCEEDED", 0), ("reject", "CANCELLED", 1)]
+)
+def test_refund_cli(tmp_path: Path, command: str, status: str, code: int) -> None:
+    scenarios = Path(__file__).resolve().parents[1] / "scenarios"
+
+    def cli(*args: str, expected: int = 0) -> dict[str, object]:
+        proc = subprocess.run(
+            [sys.executable, "-m", "trustloop", *args],
+            check=False,
+            cwd=tmp_path,
+            env={
+                **os.environ,
+                "TRUSTLOOP_DB_PATH": str(tmp_path / "refund.db"),
+                "MAX_TOKENS": "50",
+            },
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == expected, proc.stderr
+        return json.loads(proc.stdout)
+
+    pending = cli(
+        "run", str(scenarios / "refund.yaml"), "--script", str(scenarios / "refund.jsonl")
+    )
+    identifier = str(pending["run_id"])
+    assert pending["status"] == "AWAITING_APPROVAL"
+    assert cli("resume", identifier) == pending
+    end = cli(command, identifier, "3", expected=code)
+    assert end["status"] == status
+    assert end["steps"] == (3 if command == "approve" else 2)
 
 
 @pytest.mark.parametrize("first", [OPEN, EMAIL])

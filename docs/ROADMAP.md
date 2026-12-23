@@ -41,6 +41,7 @@ Work top to bottom. Tick an item only when its tests pass.
 - [x] `compensate` node for reversible actions, newest first
 - [x] Test: a 4-step workflow where step 3 fails. Steps 2 and 1 are compensated in that order.
 - [x] Irreversible actions are reported in the run result
+- [x] Validate approval expiry and conflicting action retries, and test refund approval and rejection across CLI processes
 
 ## M6: Injection defense
 

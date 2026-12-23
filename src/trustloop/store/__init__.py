@@ -49,12 +49,18 @@ class Store:
             raise ValueError("Conflicting event for this run and sequence")
 
     async def action(self, key: str, step: int, tool: str, args: str) -> None:
+        values = (key, self.run_id, step, tool, args)
         await self.db.execute(
             "INSERT INTO actions(key,run_id,step,tool,args) VALUES(?,?,?,?,?) "
-            "ON CONFLICT(key) DO NOTHING",
-            (key, self.run_id, step, tool, args),
+            "ON CONFLICT DO NOTHING",
+            values,
         )
         await self.db.commit()
+        rows = await self.db.execute_fetchall(
+            "SELECT key,run_id,step,tool,args FROM actions WHERE key=?", (key,)
+        )
+        if next(iter(rows), None) != values:
+            raise ValueError("Conflicting action for this key or run step")
 
     async def undo(self, key: str) -> None:
         await self.db.execute(

@@ -5,6 +5,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install --no-cache-dir .
+COPY scenarios ./scenarios
 
 ENTRYPOINT ["python", "-m", "trustloop"]
 CMD ["--help"]

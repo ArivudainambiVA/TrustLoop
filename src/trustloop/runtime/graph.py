@@ -83,6 +83,8 @@ def workflow(
         return update
 
     async def validate(state: State) -> State:
+        if time.time() >= deadline:
+            return failure("Time limit reached", "BUDGET_EXCEEDED")
         try:
             call = Call.model_validate_json(state["proposal"])
             if call.tool == "finish" and not call.args:
@@ -115,6 +117,8 @@ def workflow(
 
     def approve(state: State) -> State:
         answer = interrupt({"step": state["steps"] + 1, **state["call"]})
+        if answer == "expired":
+            return failure("Approval deadline exceeded", "BUDGET_EXCEEDED")
         if answer is not True:
             return failure("Approval rejected", "CANCELLED")
         return {"approved": True}
@@ -246,22 +250,26 @@ async def run(
             "recursion_limit": 20 * scenario.budgets.max_steps + 10,
         }
         snapshot = await graph.aget_state(config)
-        request: State | Command[bool] | None = None
+        request: State | Command[bool | str] | None = None
         if not snapshot.values:
             request = {"history": [scenario.task], "steps": 0, "tokens": 0, "errors": 0}
-        if decision is not None:
-            if not snapshot.interrupts or snapshot.values["steps"] + 1 != decision[0]:
-                raise ValueError("No pending approval for this step")
-            call = Call.model_validate(snapshot.values["call"])
-            await store.event(
-                sequence(snapshot.values) + 3,
-                "decision",
-                {**call.binding(decision[0]), "approved": decision[1]},
-            )
+        if decision is not None and (
+            not snapshot.interrupts or snapshot.values["steps"] + 1 != decision[0]
+        ):
+            raise ValueError("No pending approval for this step")
         if snapshot.interrupts:
-            recorded = await store.read(sequence(snapshot.values) + 3)
-            if recorded:
+            seq = sequence(snapshot.values) + 3
+            expired = time.time() >= start["deadline"]
+            if decision is not None and not expired:
+                call = Call.model_validate(snapshot.values["call"])
+                await store.event(
+                    seq, "decision", {**call.binding(decision[0]), "approved": decision[1]}
+                )
+            recorded = await store.read(seq)
+            if recorded is not None:
                 request = Command(resume=recorded["approved"])
+            elif expired:
+                request = Command(resume="expired")
         if request is not None or (snapshot.next and not snapshot.interrupts):
             await graph.ainvoke(request, config, durability="sync")
             snapshot = await graph.aget_state(config)

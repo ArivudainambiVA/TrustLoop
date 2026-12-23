@@ -1,62 +1,62 @@
 # TrustLoop architecture
 
-## Run lifecycle
+LangGraph runs the workflow. The safety logic is our own code and does not depend on LangGraph. See `adr/0002-langgraph-for-workflow.md`.
+
+## Workflow graph
 
 ```
-PENDING
-  -> RUNNING --------------------------> SUCCEEDED
-     |  ^
-     |  | approval recorded
-     v  |
-  AWAITING_APPROVAL   (side-effecting step waiting for a human)
-
-RUNNING -> FAILED               step failed after retries; compensations run
-RUNNING -> BUDGET_EXCEEDED      steps, wall-clock time, or tokens exhausted
-any     -> CANCELLED            operator cancelled the run
+propose -> validate -> approve -> execute -> record -> propose ... -> finish
+              |           |          |
+              |           |          failure -> compensate -> finish (FAILED)
+              |           rejected -> finish (CANCELLED)
+              invalid -> back to propose with the error (bounded retries)
 ```
 
-All transitions are written to the event log. The current state is derived from the log.
+| Node | Does | Changes outside state? |
+|---|---|---|
+| `propose` | Checks budgets, asks the model for a tool call | No |
+| `validate` | Pydantic model, then allowlist policy | No |
+| `approve` | For side-effecting tools, calls `interrupt()` and returns the answer. Nothing else. | No |
+| `execute` | Runs the tool with an idempotency key | Yes, the only node that does |
+| `record` | Wraps output as untrusted, updates budget counters | No |
+| `compensate` | Reverses completed reversible actions, newest first | Yes |
 
-## Step loop
+Run outcomes: `SUCCEEDED`, `FAILED`, `CANCELLED`, `BUDGET_EXCEEDED`. A paused run is `AWAITING_APPROVAL`.
 
-```
-for each step (checked against the budget first):
-  1. Model proposes a tool call (untrusted output)
-  2. Validate arguments: Pydantic model, then the allowlist policy
-       invalid -> return the validation error to the model as the observation (bounded retries)
-  3. If effect == side_effect:
-       no approval event for this step -> AWAITING_APPROVAL, stop here
-  4. Compute idempotency key = UUIDv5(run_id, seq, tool, normalized args)
-  5. Log "step_started"
-  6. Execute tool, passing the idempotency key
-  7. Wrap output in <untrusted> and log "step_finished"
-  8. Update budget counters
-```
+## Rules that keep it safe
 
-## Failure and compensation
+- A node resumed after `interrupt()` restarts from its beginning, so `approve` has no side effects.
+- An approval is stored with the tool name and a hash of the arguments. `execute` refuses if they differ.
+- Each tool declares whether it is reversible. Irreversible actions cannot be compensated and are reported as such.
+- Idempotency key = UUIDv5(run_id, step number, tool, normalized arguments).
 
-If step N fails after retries, the runtime runs the compensation for each completed side-effecting step, in reverse order. Every compensation is logged, and the run ends in `FAILED`.
+## Two stores
 
-## Event log
-
-| Field | Purpose |
+| Store | Purpose |
 |---|---|
-| `run_id` | Groups events into one run |
-| `seq` | Monotonic step order |
-| `type` | `run_started`, `step_started`, `tool_result`, `approval`, `compensation`, `state_changed`, and others |
-| `payload_json` | Prompt, tool call, observation, or state, as JSON |
-| `ts` | Timestamp |
+| LangGraph SQLite checkpointer | Resume a paused or interrupted run |
+| Our append-only event log | Audit record and replay source |
 
-Replay reads this table. In replay mode, recorded model responses and tool results are used, and nothing is called live.
+Event log fields: `run_id`, `seq`, `type`, `payload_json`, `ts`. A node can run again after a restart, so writing the same event twice must not create a duplicate.
+
+Planned replay will read our event log and feed recorded model and tool responses back.
+M1-M5 currently support resume, not replay. See [ADR 0003](adr/0003-local-demo.md).
+
+`runtime/graph.py` wires nodes to the stores. Each proposal reserves ten event
+sequence numbers for start, response, validation failure or decision, execution
+and result. Terminal compensation events extend the last range. Decisions are
+written outside the interrupt node. Resume uses the recorded decision if the
+process stopped between the decision write and the next checkpoint.
 
 ## Components
 
-| Component | Location | Responsibility |
+| Component | Location | Imports LangGraph? |
 |---|---|---|
-| State machine | `runtime/state.py` | The only place state transitions happen |
-| Tools | `tools/` | Tool registry, Pydantic contracts, effect labels |
-| Policies | `policies/` | Argument allowlists (domains, recipients, table names) |
-| Budgets | `runtime/budget.py` | Step, time, and token limits |
-| Event log | `store/` | SQLite schema, append-only writes |
-| Replay | `runtime/replay.py` | Re-run from the log with recorded responses |
-| CLI | `cli.py` | `run`, `approve`, `replay`, `inspect` |
+| Workflow graph | `runtime/graph.py` | Yes, the only module that does |
+| Budget configuration | `scenario.py` | No |
+| Replay | Planned | No |
+| Tools | `tools/` | No |
+| Policies | Planned; initial constraints in tool inputs | No |
+| Event log | `store/` | No |
+| Model client | `llm/` | No |
+| CLI | `cli.py` | No |

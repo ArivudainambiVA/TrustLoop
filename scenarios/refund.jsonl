@@ -1,0 +1,4 @@
+{"tool":"lookup_order","args":{"order_id":"ORD-1"}}
+{"tool":"refund_policy","args":{}}
+{"tool":"send_email","args":{"recipient":"customer@example.com","body":"Your order qualifies for refund review."}}
+{"tool":"finish","args":{}}

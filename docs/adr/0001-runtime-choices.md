@@ -1,6 +1,6 @@
 # ADR 0001: Runtime and storage choices
 
-- **Status:** Proposed
+- **Status:** Accepted, except the workflow engine and Temporal choices, which ADR 0002 supersedes
 - **Date:** 2026-12-22
 
 ## Context

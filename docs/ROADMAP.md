@@ -6,59 +6,62 @@ Work top to bottom. Tick an item only when its tests pass.
 
 - [x] Project layout, `pyproject.toml`, Dockerfile, docker-compose, CLI entry point
 
-## M1: Typed tools and the run loop
+## M1: Typed tools and the graph
 
-- [ ] Tool registry with a decorator: name, Pydantic input and output models, `effect` label
-- [ ] Two read-only example tools and one side-effecting example tool (mock email)
-- [ ] Validation error returned to the model as the observation, with a bounded retry count
-- [ ] Scenario file format in YAML (task, tools allowed, budgets)
-- [ ] `trustloop run` command
+- [x] Tool registry with a decorator: name, Pydantic input and output models, `effect` label, reversible flag
+- [x] Two read-only example tools and one side-effecting example tool (mock email)
+- [x] Model client using `httpx` against an OpenAI-compatible endpoint, plus a scripted fake for tests
+- [x] LangGraph graph: `propose`, `validate`, `execute`, `record`
+- [x] Validation error returned to the model, with a bounded retry count
+- [x] Scenario file format in YAML (task, tools allowed, budgets)
+- [x] `trustloop run` command
 
-## M2: State machine and event log
+## M2: Persistence and event log
 
-- [ ] SQLite schema for the append-only event log
-- [ ] State transitions only in `runtime/state.py`
-- [ ] Every transition written to the log
-- [ ] Crash recovery: resume a run from the log after a process restart
+- [x] LangGraph SQLite checkpointer
+- [x] Append-only event log in SQLite; repeated writes do not duplicate
+- [x] Resume a run after a process restart
 
 ## M3: Budgets
 
-- [ ] Step limit, wall-clock limit (`asyncio.timeout`), and token limit
-- [ ] Each limit has a test that stops the run at the boundary and sets `BUDGET_EXCEEDED`
+- [x] Step limit, wall-clock limit (`asyncio.timeout`), and token limit
+- [x] Each limit has a test that stops the run at the boundary and sets `BUDGET_EXCEEDED`
 
-## M4: Human-in-the-loop gates
+## M4: Human approval
 
-- [ ] Side-effecting tools move the run to `AWAITING_APPROVAL`
-- [ ] `trustloop approve` and `trustloop reject` commands, each writing an approval event
-- [ ] A rejected step ends the run cleanly, with no side effect executed
+- [x] `approve` node using `interrupt()`, with no side effects in the node
+- [x] Approval stored with tool name and argument hash; `execute` refuses a mismatch
+- [x] `trustloop approve` and `trustloop reject` commands
+- [x] Test: a rejected step ends the run with no side effect
 
 ## M5: Idempotency and compensation
 
-- [ ] Idempotency keys (UUIDv5) on every side-effecting call
-- [ ] UNIQUE constraint in the store, plus a test that a duplicate call does not duplicate the side effect
-- [ ] Compensation (saga) for completed side-effecting steps when a later step fails
-- [ ] Test: a 4-step workflow where step 3 fails. Step 1 and step 2 compensate in reverse order.
+- [x] Idempotency keys on every side-effecting call, with a UNIQUE constraint
+- [x] Test: a duplicate call does not duplicate the side effect
+- [x] `compensate` node for reversible actions, newest first
+- [x] Test: a 4-step workflow where step 3 fails. Steps 2 and 1 are compensated in that order.
+- [x] Irreversible actions are reported in the run result
 
 ## M6: Injection defense
 
 - [ ] `<untrusted>` wrapping for tool outputs and retrieved text
 - [ ] Argument allowlists in `policies/` (recipient domains, table names)
-- [ ] Adversarial test set: 10 or more injection strings, each asserting that the attempted action is blocked
+- [ ] Adversarial test set: 10 or more injection strings, each asserting the action is blocked
 
 ## M7: Replay
 
-- [ ] Replay mode reads recorded model and tool responses from the log
-- [ ] `trustloop replay <run_id>` reproduces the same state transitions
-- [ ] Diff command that shows where a replayed run diverges
+- [ ] Replay from the event log using recorded model and tool responses
+- [ ] `trustloop replay <run_id>` reproduces the same outcomes
+- [ ] Show where a replayed run diverges
 
 ## M8: Evaluation
 
-- [ ] 20 to 30 scenarios in `scenarios/`, covering success, failure, budget exhaustion, and rejected approval
-- [ ] Each scenario run N times. Success is checked against the final state (for example, the database rows), not the transcript.
-- [ ] Task completion rate and average steps per scenario, recorded in `docs/BENCHMARKS.md`
+- [ ] 20 to 30 scenarios in `scenarios/`: success, failure, budget exhaustion, rejected approval, injection
+- [ ] Each run N times; success checked against final data, not the transcript
+- [ ] Completion rate and average steps recorded in `docs/BENCHMARKS.md`
 
 ## M9: Proof
 
-- [ ] Write 2 to 3 real failure modes in `docs/FAILURE_MODES.md`
+- [ ] 2 to 3 real failure modes in `docs/FAILURE_MODES.md`
 - [ ] `docker compose run` demo with one scenario and one approval
-- [ ] Fill in the README results section
+- [ ] README results section

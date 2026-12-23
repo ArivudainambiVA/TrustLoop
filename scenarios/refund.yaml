@@ -1,0 +1,5 @@
+task: Look up ORD-1, check the refund policy, then email customer@example.com about eligibility for review. Do not claim a refund was issued.
+tools: [lookup_order, refund_policy, send_email]
+budgets:
+  max_steps: 6
+  max_wall_seconds: 600

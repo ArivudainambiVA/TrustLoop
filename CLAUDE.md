@@ -13,9 +13,13 @@ Bounded, auditable, replayable agent runtime. It runs multi-step agent workflows
 
 ## Architecture rules
 
-- The runtime is deterministic. All state transitions go through `src/trustloop/runtime/state.py`. LLM output never changes state directly. It only proposes a tool call.
-- Append-only event log. Before and after every step, write an event (`run_id`, `seq`, `type`, `payload_json`, `ts`) to SQLite. Current state is derived from the log.
-- Tools are registered with a decorator. Each tool declares Pydantic input and output models and an `effect` of `read_only` or `side_effect`.
+- LangGraph runs the workflow. Only `src/trustloop/runtime/graph.py` imports it; tools, policies, budgets, the event log, and replay stay independent.
+- LLM output never changes state directly. It only proposes a tool call.
+- A node resumed after `interrupt()` restarts from its beginning. The `approve` node must have no side effects.
+- An approval covers one tool name and argument hash. `execute` refuses anything else.
+- The LangGraph checkpointer is for resuming. Our event log is the audit record.
+- Append-only event log. Before and after every step, write an event (`run_id`, `seq`, `type`, `payload_json`, `ts`) to SQLite. Repeating a write must not create a duplicate.
+- Tools are registered with a decorator. Each tool declares Pydantic input and output models, an `effect` of `read_only` or `side_effect`, and whether it is reversible.
 - Side-effecting tools cannot execute without an approval event for that step.
 - Budgets (steps, wall-clock time, tokens) are checked before each step. Wall-clock limits use `asyncio.timeout`.
 - Idempotency keys: UUIDv5 derived from `run_id`, step sequence, tool name, and normalized arguments. A UNIQUE constraint enforces them in the store.

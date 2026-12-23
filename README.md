@@ -1,8 +1,8 @@
 # TrustLoop
 
-A deterministic, auditable agent runtime. Every run is bounded by step, time, and token budgets. Side-effecting actions need explicit approval. Every step is recorded, so a failed run can be inspected and replayed.
+An auditable agent runtime built on LangGraph. Every run is bounded by step, time, and token budgets. Side-effecting actions need explicit approval. Every step is recorded, so a failed run can be inspected and replayed.
 
-**Status:** scaffold only. See `docs/ROADMAP.md`.
+**Status:** M1-M5 local demo. Side effects are SQLite simulations, not real emails or payments. Replay and evaluation are still planned. See `docs/ROADMAP.md`.
 
 ## Planned features
 
@@ -20,7 +20,25 @@ A deterministic, auditable agent runtime. Every run is bounded by step, time, an
 uv sync --extra dev
 uv run trustloop --help
 uv run pytest
+uv run trustloop run scenarios\refund.yaml --script scenarios\refund.jsonl
 ```
+
+Review the pending recipient and body. Substitute the returned UUID below and
+choose one decision before the scenario deadline:
+
+```powershell
+uv run trustloop resume <run_id>
+uv run trustloop approve <run_id> 3
+# Or instead of approve:
+uv run trustloop reject <run_id> 3
+```
+
+Omit `--script` for an OpenAI-compatible model. Configure `.env` from
+`.env.example` and start Ollama separately with the configured model installed.
+The endpoint must return JSON content and `usage.total_tokens`. Scripted runs
+charge one synthetic token per reply. Only success and waiting for approval
+exit with code zero. Keep the local database private; it contains raw proposals,
+arguments, results and checkpoints.
 
 Docker:
 

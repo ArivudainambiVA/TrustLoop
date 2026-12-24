@@ -8,6 +8,7 @@ __pycache__/
 .coverage
 htmlcov/
 *.db
+*.db-*
 *.sqlite3
 data/raw/*
 !data/raw/.gitkeep

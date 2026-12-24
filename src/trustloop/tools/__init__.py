@@ -2,9 +2,12 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Literal, TypeVar
 
+import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
+from trustloop.scenario import Settings
 from trustloop.store import Store, canonical
+from trustloop.tools import citerag
 
 
 class Input(BaseModel):
@@ -16,8 +19,13 @@ class Order(Input):
 
 
 class Email(Input):
-    recipient: str = Field(pattern=r"^[a-zA-Z0-9._+-]+@example\.com$")
+    # Shape only. policies/ decides which domains are allowed.
+    recipient: str = Field(pattern=r"^[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+$")
     body: str = Field(min_length=1, max_length=2000)
+
+
+class Question(Input):
+    question: str = Field(pattern=r"\S", max_length=2000)
 
 
 class Result(BaseModel):
@@ -30,6 +38,8 @@ class Context:
     key: str
     step: int
     name: str
+    settings: Settings | None = None
+    transport: httpx.AsyncBaseTransport | None = None
 
 
 @dataclass(frozen=True)
@@ -39,6 +49,7 @@ class Tool:
     outputs: type[BaseModel]
     effect: Literal["read_only", "side_effect"]
     reversible: bool
+    private: bool
     invoke: Callable[[object, Context], Awaitable[BaseModel]]
 
 
@@ -52,7 +63,10 @@ def tool(
     outputs: type[BaseModel],
     effect: Literal["read_only", "side_effect"],
     reversible: bool = False,
+    private: bool = False,
 ) -> Callable[[Callable[[T, Context], Awaitable[BaseModel]]], Tool]:
+    """Register a tool. A private tool's output is left out of printed run results."""
+
     def register(fn: Callable[[T, Context], Awaitable[BaseModel]]) -> Tool:
         if name in registry:
             raise ValueError(f"Duplicate tool: {name}")
@@ -60,7 +74,7 @@ def tool(
         async def invoke(args: object, ctx: Context) -> BaseModel:
             return outputs.model_validate(await fn(inputs.model_validate(args), ctx))
 
-        registry[name] = Tool(name, inputs, outputs, effect, reversible, invoke)
+        registry[name] = Tool(name, inputs, outputs, effect, reversible, private, invoke)
         return registry[name]
 
     return register
@@ -76,6 +90,11 @@ async def lookup_order(args: Order, ctx: Context) -> Result:
 @tool("refund_policy", Input, Result, "read_only")
 async def refund_policy(args: Input, ctx: Context) -> Result:
     return Result(message="Orders delivered within 30 days qualify for review.")
+
+
+@tool("search_documents", Question, citerag.Passages, "read_only", private=True)
+async def search_documents(args: Question, ctx: Context) -> citerag.Passages:
+    return await citerag.search(args.question, ctx.settings or Settings(), ctx.transport)
 
 
 @tool("send_email", Email, Result, "side_effect")

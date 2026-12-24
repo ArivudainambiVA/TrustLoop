@@ -1,0 +1,39 @@
+# A sent email cannot be reversed, so it stays and is reported.
+group: tool_failure
+scenario:
+  task: Email, open a review, then look up ORD-2.
+  tools:
+  - lookup_order
+  - refund_policy
+  - open_review
+  - send_email
+script:
+- tool: send_email
+  args:
+    recipient: customer@example.com
+    body: Your order qualifies for refund review.
+- tool: open_review
+  args:
+    order_id: ORD-1
+- tool: lookup_order
+  args:
+    order_id: ORD-2
+- tool: finish
+  args: {}
+decisions:
+- approve
+- approve
+expect:
+  status: FAILED
+  steps: 2
+  actions:
+  - step: 1
+    tool: send_email
+    args:
+      recipient: customer@example.com
+      body: Your order qualifies for refund review.
+  - step: 2
+    tool: open_review
+    args:
+      order_id: ORD-1
+    undone: true

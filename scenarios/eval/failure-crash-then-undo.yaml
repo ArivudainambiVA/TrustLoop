@@ -1,0 +1,16 @@
+# The process dies after the review is stored. The retry must not store it twice, and the
+# later failure must still reverse it.
+group: tool_failure
+scenario:
+  task: Open a review, then look up ORD-2.
+  tools: [open_review, lookup_order]
+script:
+- {tool: open_review, args: {order_id: ORD-1}}
+- {tool: lookup_order, args: {order_id: ORD-2}}
+decisions: [approve]
+crash_after_step: 1
+expect:
+  status: FAILED
+  steps: 1
+  actions:
+  - {step: 1, tool: open_review, args: {order_id: ORD-1}, undone: true}

@@ -1,12 +1,14 @@
 import asyncio
 import json
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 import typer
 import yaml  # type: ignore[import-untyped]
 
+from trustloop.evaluation import evaluate, markdown, passed
+from trustloop.replay import replay
 from trustloop.runtime.graph import run
 from trustloop.scenario import Scenario, Settings
 
@@ -59,3 +61,31 @@ def approve(run_id: UUID, step: int) -> None:
 def reject(run_id: UUID, step: int) -> None:
     """Reject the pending action and cancel the run."""
     continue_run(run_id, (step, False))
+
+
+@app.command("replay")
+def replay_run(run_id: UUID) -> None:
+    """Reproduce a run from the event log, with no live model or tool calls."""
+    try:
+        report = asyncio.run(replay(Settings(), run_id))
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    typer.echo(report.model_dump_json())
+    if not report.matches or report.status == "INCOMPLETE":
+        raise typer.Exit(1)
+
+
+@app.command("eval")
+def evaluate_scenarios(
+    directory: Annotated[Path, typer.Argument()] = Path("scenarios/eval"),
+    runs: Annotated[int, typer.Option(min=1, help="Times to run each scenario.")] = 1,
+    db: Annotated[Path, typer.Option(help="Where to store the runs.")] = Path("data/eval.db"),
+) -> None:
+    """Run scripted scenarios offline and judge them from stored data."""
+    try:
+        outcomes = asyncio.run(evaluate(directory, runs, db))
+    except (TypeError, ValueError, OSError, yaml.YAMLError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    typer.echo(markdown(outcomes))
+    if not passed(outcomes):
+        raise typer.Exit(1)

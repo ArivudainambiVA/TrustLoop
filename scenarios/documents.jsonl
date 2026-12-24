@@ -1,0 +1,3 @@
+{"tool":"search_documents","args":{"question":"How many days do customers have to return an item?"}}
+{"tool":"send_email","args":{"recipient":"customer@example.com","body":"Returns are accepted within 30 days [sample-returns:1]."}}
+{"tool":"finish","args":{}}

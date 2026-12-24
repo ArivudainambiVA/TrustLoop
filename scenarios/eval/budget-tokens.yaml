@@ -1,0 +1,21 @@
+# Scripted replies cost one token each.
+group: budget
+scenario:
+  task: Keep checking the policy.
+  tools:
+  - refund_policy
+  budgets:
+    max_tokens: 3
+script:
+- tool: refund_policy
+  args: {}
+- tool: refund_policy
+  args: {}
+- tool: refund_policy
+  args: {}
+- tool: finish
+  args: {}
+expect:
+  status: BUDGET_EXCEEDED
+  steps: 2
+  actions: []

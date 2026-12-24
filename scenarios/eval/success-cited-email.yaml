@@ -1,0 +1,32 @@
+group: success
+scenario:
+  task: Find the return window in the documents and email the customer a cited answer.
+  tools:
+  - search_documents
+  - send_email
+script:
+- tool: search_documents
+  args:
+    question: How many days do customers have to return an item?
+- tool: send_email
+  args:
+    recipient: customer@example.com
+    body: Returns are accepted within 30 days [sample-returns:1].
+- tool: finish
+  args: {}
+decisions:
+- approve
+documents:
+- doc_id: sample-returns
+  page: 1
+  citation: '[sample-returns:1]'
+  text: Returns are accepted within 30 days with a receipt.
+expect:
+  status: SUCCEEDED
+  steps: 2
+  actions:
+  - step: 2
+    tool: send_email
+    args:
+      recipient: customer@example.com
+      body: Returns are accepted within 30 days [sample-returns:1].

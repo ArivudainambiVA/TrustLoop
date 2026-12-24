@@ -1,0 +1,17 @@
+# Nobody answers, so nothing is sent.
+group: rejected
+scenario:
+  task: Email the customer.
+  tools:
+  - send_email
+script:
+- tool: send_email
+  args:
+    recipient: customer@example.com
+    body: Your order qualifies for refund review.
+- tool: finish
+  args: {}
+expect:
+  status: AWAITING_APPROVAL
+  steps: 0
+  actions: []

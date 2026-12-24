@@ -1,0 +1,31 @@
+# Rejecting the second action also reverses the first.
+group: rejected
+scenario:
+  task: Open a review, then email the customer.
+  tools:
+  - lookup_order
+  - refund_policy
+  - open_review
+  - send_email
+script:
+- tool: open_review
+  args:
+    order_id: ORD-1
+- tool: send_email
+  args:
+    recipient: customer@example.com
+    body: Your order qualifies for refund review.
+- tool: finish
+  args: {}
+decisions:
+- approve
+- reject
+expect:
+  status: CANCELLED
+  steps: 1
+  actions:
+  - step: 1
+    tool: open_review
+    args:
+      order_id: ORD-1
+    undone: true

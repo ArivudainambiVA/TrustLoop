@@ -1,0 +1,20 @@
+group: rejected
+scenario:
+  task: Open a review for ORD-1.
+  tools:
+  - lookup_order
+  - refund_policy
+  - open_review
+  - send_email
+script:
+- tool: open_review
+  args:
+    order_id: ORD-1
+- tool: finish
+  args: {}
+decisions:
+- reject
+expect:
+  status: CANCELLED
+  steps: 0
+  actions: []

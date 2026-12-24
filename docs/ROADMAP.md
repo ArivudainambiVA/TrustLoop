@@ -45,24 +45,27 @@ Work top to bottom. Tick an item only when its tests pass.
 
 ## M6: Injection defense
 
-- [ ] `<untrusted>` wrapping for tool outputs and retrieved text
-- [ ] Argument allowlists in `policies/` (recipient domains, table names)
-- [ ] Adversarial test set: 10 or more injection strings, each asserting the action is blocked
+- [x] `<untrusted>` wrapping for tool outputs and retrieved text
+- [x] Argument allowlists in `policies/` (recipient domains, table names)
+- [x] Adversarial test set: 10 or more injection strings, each asserting the action is blocked
 
 ## M7: Replay
 
-- [ ] Replay from the event log using recorded model and tool responses
-- [ ] `trustloop replay <run_id>` reproduces the same outcomes
-- [ ] Show where a replayed run diverges
+- [x] Replay from the event log using recorded model and tool responses
+- [x] `trustloop replay <run_id>` reproduces the same outcomes
+- [x] Show where a replayed run diverges
 
 ## M8: Evaluation
 
-- [ ] 20 to 30 scenarios in `scenarios/`: success, failure, budget exhaustion, rejected approval, injection
-- [ ] Each run N times; success checked against final data, not the transcript
-- [ ] Completion rate and average steps recorded in `docs/BENCHMARKS.md`
+- [x] 20 to 30 scenarios in `scenarios/`: success, failure, budget exhaustion, rejected approval, injection
+- [x] Each run N times; success checked against final data, not the transcript
+- [x] Completion rate and average steps recorded in `docs/BENCHMARKS.md`
 
 ## M9: Proof
 
-- [ ] 2 to 3 real failure modes in `docs/FAILURE_MODES.md`
-- [ ] `docker compose run` demo with one scenario and one approval
-- [ ] README results section
+- [x] 2 to 3 real failure modes in `docs/FAILURE_MODES.md`
+- [ ] `docker compose run` demo with one scenario and one approval (configured, not yet run)
+- [x] `search_documents` tool for CiteRAG, tested against a mock server
+- [ ] Combined demo with live CiteRAG and TokenRelay servers (passed on 2026-12-23 with a stub model behind TokenRelay; not yet run with a real LLM)
+- [ ] CI workflow passes on GitHub
+- [x] README results section

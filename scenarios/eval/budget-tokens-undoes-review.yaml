@@ -1,0 +1,27 @@
+group: budget
+scenario:
+  task: Open a review, then keep reading.
+  tools:
+  - open_review
+  - refund_policy
+  budgets:
+    max_tokens: 2
+script:
+- tool: open_review
+  args:
+    order_id: ORD-1
+- tool: refund_policy
+  args: {}
+- tool: finish
+  args: {}
+decisions:
+- approve
+expect:
+  status: BUDGET_EXCEEDED
+  steps: 1
+  actions:
+  - step: 1
+    tool: open_review
+    args:
+      order_id: ORD-1
+    undone: true

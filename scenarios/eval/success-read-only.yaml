@@ -1,0 +1,14 @@
+group: success
+scenario:
+  task: Summarise the refund policy.
+  tools:
+  - refund_policy
+script:
+- tool: refund_policy
+  args: {}
+- tool: finish
+  args: {}
+expect:
+  status: SUCCEEDED
+  steps: 1
+  actions: []

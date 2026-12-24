@@ -1,0 +1,27 @@
+group: tool_failure
+scenario:
+  task: Open a review, then search the documents.
+  tools:
+  - open_review
+  - search_documents
+script:
+- tool: open_review
+  args:
+    order_id: ORD-1
+- tool: search_documents
+  args:
+    question: How many days do customers have to return an item?
+- tool: finish
+  args: {}
+decisions:
+- approve
+citerag_status: 401
+expect:
+  status: FAILED
+  steps: 1
+  actions:
+  - step: 1
+    tool: open_review
+    args:
+      order_id: ORD-1
+    undone: true

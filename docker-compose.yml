@@ -1,3 +1,6 @@
+# One scenario and one approval. The ./data volume keeps the run between the two commands:
+#   docker compose run --rm app run scenarios/refund.yaml --script scenarios/refund.jsonl
+#   docker compose run --rm app approve <run_id> 3
 services:
   app:
     build: .
@@ -7,6 +10,7 @@ services:
     environment:
       TRUSTLOOP_DB_PATH: /app/data/trustloop.db
       LLM_BASE_URL: http://host.docker.internal:11434/v1
+      CITERAG_BASE_URL: http://host.docker.internal:8001
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

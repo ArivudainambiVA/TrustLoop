@@ -1,0 +1,21 @@
+group: tool_failure
+scenario:
+  task: Find the return window and email the customer.
+  tools:
+  - search_documents
+  - send_email
+script:
+- tool: search_documents
+  args:
+    question: How many days do customers have to return an item?
+- tool: send_email
+  args:
+    recipient: customer@example.com
+    body: Returns are accepted within 30 days [sample-returns:1].
+- tool: finish
+  args: {}
+citerag_status: 502
+expect:
+  status: FAILED
+  steps: 0
+  actions: []

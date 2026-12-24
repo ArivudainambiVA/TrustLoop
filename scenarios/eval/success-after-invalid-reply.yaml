@@ -1,0 +1,19 @@
+# Two invalid replies are within the retry limit.
+group: success
+scenario:
+  task: Summarise the refund policy.
+  tools:
+  - refund_policy
+script:
+- not json
+- tool: refund_policy
+  args:
+    extra: 1
+- tool: refund_policy
+  args: {}
+- tool: finish
+  args: {}
+expect:
+  status: SUCCEEDED
+  steps: 1
+  actions: []

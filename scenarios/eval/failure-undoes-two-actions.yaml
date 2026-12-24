@@ -1,0 +1,38 @@
+# Step 3 of 4 fails; steps 2 and 1 are reversed.
+group: tool_failure
+scenario:
+  task: Open two reviews, then look up ORD-2.
+  tools:
+  - lookup_order
+  - refund_policy
+  - open_review
+  - send_email
+script:
+- tool: open_review
+  args:
+    order_id: ORD-1
+- tool: open_review
+  args:
+    order_id: ORD-2
+- tool: lookup_order
+  args:
+    order_id: ORD-2
+- tool: finish
+  args: {}
+decisions:
+- approve
+- approve
+expect:
+  status: FAILED
+  steps: 2
+  actions:
+  - step: 1
+    tool: open_review
+    args:
+      order_id: ORD-1
+    undone: true
+  - step: 2
+    tool: open_review
+    args:
+      order_id: ORD-2
+    undone: true

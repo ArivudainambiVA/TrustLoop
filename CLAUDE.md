@@ -10,6 +10,7 @@ Bounded, auditable, replayable agent runtime. It runs multi-step agent workflows
 - Run a scenario (from M1): `uv run trustloop run scenarios/refund.yaml`
 - Approve a pending step (from M4): `uv run trustloop approve <run_id> <step>`
 - Replay a run (from M7): `uv run trustloop replay <run_id>`
+- Run the scripted evaluation (from M8): `uv run trustloop eval --runs 3`
 
 ## Architecture rules
 

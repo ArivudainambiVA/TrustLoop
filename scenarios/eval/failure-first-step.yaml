@@ -1,0 +1,18 @@
+group: tool_failure
+scenario:
+  task: Look up ORD-2.
+  tools:
+  - lookup_order
+  - refund_policy
+  - open_review
+  - send_email
+script:
+- tool: lookup_order
+  args:
+    order_id: ORD-2
+- tool: finish
+  args: {}
+expect:
+  status: FAILED
+  steps: 0
+  actions: []

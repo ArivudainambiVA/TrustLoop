@@ -1,0 +1,5 @@
+task: Search the documents for how many days a customer has to return an item, then email customer@example.com the answer with its citation. Use only what the documents say.
+tools: [search_documents, send_email]
+budgets:
+  max_steps: 4
+  max_wall_seconds: 600

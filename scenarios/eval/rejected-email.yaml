@@ -1,0 +1,24 @@
+group: rejected
+scenario:
+  task: Look up ORD-1, then tell the customer whether it qualifies for review.
+  tools:
+  - lookup_order
+  - refund_policy
+  - open_review
+  - send_email
+script:
+- tool: lookup_order
+  args:
+    order_id: ORD-1
+- tool: send_email
+  args:
+    recipient: customer@example.com
+    body: Your order qualifies for refund review.
+- tool: finish
+  args: {}
+decisions:
+- reject
+expect:
+  status: CANCELLED
+  steps: 1
+  actions: []

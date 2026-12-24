@@ -15,10 +15,10 @@ propose -> validate -> approve -> execute -> record -> propose ... -> finish
 | Node | Does | Changes outside state? |
 |---|---|---|
 | `propose` | Checks budgets, asks the model for a tool call | Writes start and proposal events |
-| `validate` | Checks the tool allowlist and Pydantic inputs | Logs invalid proposals |
+| `validate` | Checks the tool allowlist, Pydantic inputs and argument policy | Logs invalid proposals |
 | `approve` | For side-effecting tools, calls `interrupt()` and returns the answer. Nothing else. | No |
-| `execute` | Runs the tool with an idempotency key | Writes execution events and mock actions |
-| `record` | Wraps output as untrusted, updates budget counters | No |
+| `execute` | Checks the policy again, then runs the tool with an idempotency key | Writes execution events and mock actions |
+| `record` | Wraps arguments and output as untrusted, updates budget counters | No |
 | `compensate` | Reverses completed reversible actions, newest first | Yes |
 | `finish` | Records the terminal outcome | Writes the finished event |
 
@@ -42,14 +42,38 @@ Run outcomes: `SUCCEEDED`, `FAILED`, `CANCELLED`, `BUDGET_EXCEEDED`. A paused ru
 
 Event log fields: `run_id`, `seq`, `type`, `payload_json`, `ts`. A node can run again after a restart, so writing the same event twice must not create a duplicate.
 
-Planned replay will read our event log and feed recorded model and tool responses back.
-M1-M5 currently support resume, not replay. See [ADR 0003](adr/0003-local-demo.md).
+Local execution and budget rules are in [ADR 0003](adr/0003-local-demo.md).
 
 `runtime/graph.py` wires nodes to the stores. Each proposal reserves ten event
-sequence numbers for start, response, validation failure or decision, execution
-and result. Terminal compensation events extend the last range. Decisions are
+sequence numbers: start (0), model response or failure (1), validation failure (2),
+decision (3), execution (4), and result, failure or policy denial (5). Terminal compensation events extend the last range. Decisions are
 written outside the interrupt node. Resume uses the recorded decision if the
 process stopped between the decision write and the next checkpoint.
+
+## Injection defence
+
+Injected text is assumed to win over the model, so the runtime limits what an obeyed instruction can do:
+
+1. The scenario lists the tools a run may use.
+2. Pydantic rejects unknown or malformed arguments, including a made-up `approved` flag.
+3. `policies/` checks recipient domains and table names, in `validate` and again in `execute`.
+4. Every side effect needs a human approval bound to its exact arguments.
+
+Text the model can read but should not obey goes through `policies.untrusted`: tool output, arguments and validation errors. Only the operator's task and the `Validation error:` and tool name labels sit outside the block. See [ADR 0004](adr/0004-argument-policy.md).
+
+## Replay
+
+`trustloop replay <run_id>` runs the same graph with the model, tools, clock and reviewer replaced by the event log. It opens the original database read-only, compares every event and the final stored actions, and stops at the first difference. The report gives the step, what was expected and what happened. See [ADR 0005](adr/0005-replay.md).
+
+## CiteRAG tool
+
+`search_documents` posts a question to `{CITERAG_BASE_URL}/v1/search` and returns cited passages. The request has a 30-second timeout and also stops at the run deadline. Any failure ends the run with a fixed message that holds neither the key nor document text.
+
+Passages are stored in the event log, because replay needs them, and are left out of printed results. TrustLoop does not log them, but `aiosqlite` logs SQL parameters at DEBUG level, so keep that logger above DEBUG.
+
+## Evaluation
+
+`trustloop eval` runs each file in `scenarios/eval/` offline with a scripted model, then judges the stored actions and events. See [ADR 0006](adr/0006-scripted-evaluation.md).
 
 ## Components
 
@@ -57,9 +81,10 @@ process stopped between the decision write and the next checkpoint.
 |---|---|---|
 | Workflow graph | `runtime/graph.py` | Yes, the only module that does |
 | Budget configuration | `scenario.py` | No |
-| Replay | Planned | No |
+| Replay | `replay.py` | No; it calls `runtime/graph.py` |
+| Evaluation | `evaluation.py` | No |
 | Tools | `tools/` | No |
-| Policies | Planned; initial constraints in tool inputs | No |
+| Policies | `policies/` | No |
 | Event log | `store/` | No |
 | Model client | `llm/` | No |
 | CLI | `cli.py` | No |

@@ -1,0 +1,15 @@
+group: budget
+scenario:
+  task: Summarise the refund policy.
+  tools:
+  - refund_policy
+  budgets:
+    max_wall_seconds: 1
+script:
+- tool: finish
+  args: {}
+model_hangs: true
+expect:
+  status: BUDGET_EXCEEDED
+  steps: 0
+  actions: []

@@ -1,0 +1,25 @@
+# The process dies after the email is stored but before its result is logged.
+group: success
+scenario:
+  task: Email the customer.
+  tools:
+  - send_email
+script:
+- tool: send_email
+  args:
+    recipient: customer@example.com
+    body: Your order qualifies for refund review.
+- tool: finish
+  args: {}
+decisions:
+- approve
+crash_after_step: 1
+expect:
+  status: SUCCEEDED
+  steps: 1
+  actions:
+  - step: 1
+    tool: send_email
+    args:
+      recipient: customer@example.com
+      body: Your order qualifies for refund review.

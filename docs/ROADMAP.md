@@ -67,5 +67,5 @@ Work top to bottom. Tick an item only when its tests pass.
 - [ ] `docker compose run` demo with one scenario and one approval (configured, not yet run)
 - [x] `search_documents` tool for CiteRAG, tested against a mock server
 - [ ] Combined demo with live CiteRAG and TokenRelay servers (passed on 2026-12-23 with a stub model behind TokenRelay; not yet run with a real LLM)
-- [ ] CI workflow passes on GitHub
+- [x] CI workflow passes on GitHub
 - [x] README results section

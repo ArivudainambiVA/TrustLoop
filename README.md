@@ -57,19 +57,39 @@ arguments, results and checkpoints.
 
 ### Demo with CiteRAG and TokenRelay
 
-This scenario searches documents, then asks for approval to email a cited answer.
-Start CiteRAG on port 8001 with its sample documents, and set `CITERAG_API_KEY`
-in `.env`:
+Together, [TokenRelay](https://github.com/ArivudainambiVA/TokenRelay) governs model
+access, [CiteRAG](https://github.com/ArivudainambiVA/CiteRAG) retrieves permitted
+documents, and TrustLoop governs agent actions:
 
-```powershell
-uv run trustloop run scenarios\documents.yaml --script scenarios\documents.jsonl
-$runId = Read-Host "Run UUID"
-uv run trustloop approve $runId 2
+```text
+TrustLoop --search_documents--> CiteRAG :8001
+    |                              |
+    +---------- LLM calls ---------+--> TokenRelay :8000 --> model server
 ```
 
-For a live model, start TokenRelay, set `LLM_BASE_URL=http://localhost:8000/v1`
-plus its key and model in `.env`, and omit `--script`. The scripted version has
-been run against a stub server. The three projects have not been run together yet.
+1. Start TokenRelay on port 8000 and a configured model server. Use
+   `REDIS_URL=memory://` for a single-process demo without Redis.
+2. In CiteRAG, generate and index the sample documents, configure an API token,
+   set `LLM_BASE_URL=http://localhost:8000/v1`, and start the API on port 8001.
+   Wait for a successful search: cold model loading can exceed TrustLoop's
+   30-second search timeout.
+3. In TrustLoop, set `LLM_BASE_URL=http://localhost:8000/v1`,
+   `CITERAG_BASE_URL=http://localhost:8001`, and `CITERAG_API_KEY` to the
+   CiteRAG token. Set `LLM_API_KEY` in both clients if TokenRelay requires a key.
+   Use a model name configured in TokenRelay and installed on the model server.
+4. Run the scenario, review its pending action, and approve the returned step:
+
+```powershell
+uv run trustloop run scenarios\documents.yaml
+$runId = Read-Host "Run UUID"
+uv run trustloop approve $runId 2
+uv run trustloop replay $runId
+```
+
+The combined flow was tested with a stub model, not a live LLM. For scripted
+choices, add `--script scenarios\documents.jsonl` to the run command. See each
+project's README for setup and authentication; keep tokens in environment
+variables or `.env`.
 
 ### Docker
 
